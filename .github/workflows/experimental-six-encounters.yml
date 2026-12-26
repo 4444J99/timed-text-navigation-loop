@@ -1,17 +1,17 @@
 name: Verify experimental six encounters
 on:
   pull_request:
-    paths: ['experimental/six-encounters/**', 'tests/silent-*', '.github/workflows/experimental-six-encounters.yml']
+    paths: ['experimental/six-encounters/**', 'tests/silent-*', 'scripts/ci-install.sh', '.github/workflows/experimental-six-encounters.yml']
   push:
-    branches: ['experiment/six-encounters']
-    paths: ['experimental/six-encounters/**', 'tests/silent-*', '.github/workflows/experimental-six-encounters.yml']
+    branches: ['main']
+    paths: ['experimental/six-encounters/**', 'tests/silent-*', 'scripts/ci-install.sh', '.github/workflows/experimental-six-encounters.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: experimental/six-encounters
@@ -25,10 +25,13 @@ jobs:
           cache: npm
           cache-dependency-path: experimental/six-encounters/package-lock.json
       - name: Install ffmpeg for the rendition export and verifier tests
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
+        timeout-minutes: 20
+        run: bash scripts/ci-install.sh ffmpeg
         working-directory: .
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - name: Install Chromium
+        timeout-minutes: 30
+        run: bash "$GITHUB_WORKSPACE/scripts/ci-install.sh" chromium
       - run: npm run test:silence
       - run: npm run test:review
       - run: npm test
