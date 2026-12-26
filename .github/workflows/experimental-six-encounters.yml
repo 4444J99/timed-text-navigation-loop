@@ -11,7 +11,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 80
     defaults:
       run:
         working-directory: experimental/six-encounters
@@ -25,12 +25,12 @@ jobs:
           cache: npm
           cache-dependency-path: experimental/six-encounters/package-lock.json
       - name: Install ffmpeg for the rendition export and verifier tests
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: bash scripts/ci-install.sh ffmpeg
         working-directory: .
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Install Chromium
-        timeout-minutes: 30
+        timeout-minutes: 40
         run: bash "$GITHUB_WORKSPACE/scripts/ci-install.sh" chromium
       - run: npm run test:silence
       - run: npm run test:review

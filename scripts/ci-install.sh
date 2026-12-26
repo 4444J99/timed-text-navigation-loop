@@ -37,13 +37,15 @@ apt_limits() {
 case "${1:-}" in
   ffmpeg)
     apt_limits
-    retry 90s sudo apt-get update -qq || exit
-    retry 420s sudo apt-get install -y -qq --no-install-recommends ffmpeg || exit
+    # Without Error-Mode=any a failed fetch exits 0 and is never retried. A broken
+    # third-party index must not fail the job, so the install below decides.
+    retry 60s sudo apt-get update -qq -o APT::Update::Error-Mode=any || true
+    retry 300s sudo apt-get install -y -qq --no-install-recommends ffmpeg || exit
     ;;
   chromium)
     apt_limits
-    retry 420s sudo node_modules/.bin/playwright install-deps chromium || exit
-    retry 300s node_modules/.bin/playwright install chromium || exit
+    retry 360s sudo node_modules/.bin/playwright install-deps chromium || exit
+    retry 240s node_modules/.bin/playwright install chromium || exit
     ;;
   *)
     echo "usage: ci-install.sh ffmpeg | chromium" >&2

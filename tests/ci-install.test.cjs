@@ -41,11 +41,32 @@ test('a failed attempt is retried and the install then succeeds', () => {
   assert.match(calls[2], /install .*ffmpeg/);
 });
 
-test('three failures end the job with the command exit status and no later command', () => {
+test('a failing index refresh is retried, asks apt to report errors, and does not block the install', () => {
+  const { status, calls } = run('ffmpeg', 3);
+  assert.equal(status, 0);
+  assert.equal(calls.length, 4);
+  assert.ok(calls.slice(0, 3).every((c) => c.startsWith('update') && c.includes('APT::Update::Error-Mode=any')));
+  assert.match(calls[3], /^install /);
+});
+
+test('three failed installs end the job with the command exit status', () => {
   const { status, calls } = run('ffmpeg', 99);
   assert.equal(status, 7);
-  assert.equal(calls.length, 3);
-  assert.ok(calls.every((c) => c.startsWith('update')));
+  assert.equal(calls.length, 6); // three refreshes, three installs
+});
+
+test('every retry budget fits inside its workflow step', () => {
+  const source = fs.readFileSync(script, 'utf8');
+  // Worst case per command: three attempts with the 30s kill grace, then two recoveries (60s + 10s grace + 10s pause).
+  const budget = (target) => {
+    const block = source.split(`  ${target})\n`)[1].split(';;')[0];
+    return [...block.matchAll(/retry (\d+)s /g)].reduce((sum, m) => sum + 3 * (Number(m[1]) + 30) + 2 * 80, 0);
+  };
+  for (const name of ['verify.yml', 'experimental-six-encounters.yml']) {
+    const found = [...read(name).matchAll(/timeout-minutes: (\d+)\n\s+run: bash \S*scripts\/ci-install\.sh"? (\w+)/g)];
+    assert.ok(found.length > 0, name);
+    for (const [, minutes, target] of found) assert.ok(budget(target) < Number(minutes) * 60, `${name} ${target}`);
+  }
 });
 
 test('an unknown target is refused', () => {
